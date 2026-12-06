@@ -219,24 +219,25 @@
 const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
 .withFaceLandmarks()
 .withFaceDescriptor();
-if (detection) {
-const featuresStr = detection.descriptor.join("|");
-const postBody = id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}&features=${featuresStr};
-fetch(${SERVER_URL}/register, {
-method: "POST",
-headers: { 'Content-Type': 'text/plain' },
-body: postBody
-})
-.then(res => res.text())
-.then(data => {
-if (data === "REGISTER_SUCCESS") {
-alert(✅ 註冊成功：${name} (${id}) 已寫入資料庫！);
-speak(${name}，註冊成功);
-document.getElementById('stuId').value = "";
-document.getElementById('stuName').value = "";
-fetchStudents();
-}
-});
+        if (detection) {
+            const featuresStr = detection.descriptor.join("|");
+            const postBody = "id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name) + "&features=" + featuresStr;
+
+            fetch(SERVER_URL + "/register", {
+                method: "POST",
+                headers: { 'Content-Type': 'text/plain' },
+                body: postBody
+            })
+            .then(res => res.text())
+            .then(data => {
+                if (data === "REGISTER_SUCCESS") {
+                    alert("✅ 註冊成功：" + name + " (" + id + ") 已寫入資料庫！");
+                    speak(name + "，註冊成功");
+                    document.getElementById('stuId').value = "";
+                    document.getElementById('stuName').value = "";
+                    fetchStudents();
+                }
+            });
 } else {
 alert("註冊失敗：畫面上沒看到人臉，請正對鏡頭再試一次！");
 }
