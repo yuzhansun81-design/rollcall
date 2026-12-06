@@ -242,100 +242,106 @@ alert("註冊失敗：畫面上沒看到人臉，請正對鏡頭再試一次！"
 }
 }
 // 讀取並渲染點名紀錄表格
-function fetchRecords() {
-fetch(${SERVER_URL}/records)
-.then(res => res.text())
-.then(data => {
-const container = document.getElementById('recordContainer');
-if (data === "EMPTY" || !data.trim()) {
-currentRecordsData = [];
-container.innerHTML = "目前尚無任何點名紀錄";
-return;
-}
-const lines = data.trim().split("\n");
-currentRecordsData = [];
-let html = <table><tr><th>簽到時間</th><th>學號</th><th>姓名</th><th>狀態</th><th>相似度</th></tr>;
-lines.reverse().forEach(line => {
-const parts = line.split(",");
-if (parts.length >= 5) {
-const [timeStr, id, rawName, rawStatus, conf] = parts;
-const name = decodeURIComponent(rawName);
-const status = decodeURIComponent(rawStatus);
-currentRecordsData.push([timeStr, id, name, status, conf]);
-const badgeClass = status === "遲到" ? "badge-late" : "badge-ontime";
-html += <tr><td>${timeStr}</td><td>${id}</td><td>${name}</td><td><span class="${badgeClass}">${status}</span></td><td>${conf}</td></tr>;
-}
-});
-html += </table>;
-container.innerHTML = html;
-});
-}
-// 匯出 Excel CSV (加入 BOM 解決中文亂碼)
-function exportCSV() {
-if (currentRecordsData.length === 0) {
-alert("目前沒有點名紀錄可以匯出喔！");
-return;
-}
-let csvContent = "\uFEFF簽到時間,學號,姓名,簽到狀態,AI相似度\n";
-currentRecordsData.forEach(row => {
-csvContent += row.join(",") + "\n";
-});
-const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-const url = URL.createObjectURL(blob);
-const link = document.createElement("a");
-const today = new Date().toISOString().slice(0, 10);
-link.setAttribute("href", url);
-link.setAttribute("download", AI點名報表_${today}.csv);
-document.body.appendChild(link);
-link.click();
-document.body.removeChild(link);
-}
-// 清空點名紀錄
-function clearRecords() {
-if (!confirm("確定要清空所有點名紀錄嗎？")) return;
-fetch(${SERVER_URL}/clear_records, { method: "POST" })
-.then(() => {
-fetchRecords();
-alert("🗑️ 點名紀錄已清空！");
-});
-}
-// 讀取並管理已註冊學生名單
-function fetchStudents() {
-fetch(${SERVER_URL}/students)
-.then(res => res.text())
-.then(data => {
-const container = document.getElementById('studentContainer');
-if (data === "EMPTY" || !data.trim()) {
-container.innerHTML = "目前資料庫無註冊學生";
-return;
-}
-const lines = data.trim().split("\n");
-let html = <table><tr><th>學號</th><th>姓名</th><th>操作</th></tr>;
-lines.forEach(line => {
-const [id, rawName] = line.split(",");
-if (id && rawName) {
-const name = decodeURIComponent(rawName);
-html += <tr><td>${id}</td><td>${name}</td><td><button class="btn-red" onclick="deleteStudent('${id}', '${name}')">刪除</button></td></tr>;
-}
-});
-html += </table>;
-container.innerHTML = html;
-});
-}
-// 刪除特定學生
-function deleteStudent(id, name) {
-if (!confirm(確定要刪除學生「${name} (${id})」的人臉資料嗎？)) return;
-fetch(${SERVER_URL}/delete_student, {
-method: "POST",
-headers: { 'Content-Type': 'text/plain' },
-body: id=${id}
-})
-.then(() => {
-fetchStudents();
-alert(已刪除 ${name} 的資料！);
-});
-}
-init();
+    function fetchRecords() {
+        fetch(`${SERVER_URL}/records`)
+            .then(res => res.text())
+            .then(data => {
+                const container = document.getElementById('recordContainer');
+                if (data === "EMPTY" || !data.trim()) {
+                    currentRecordsData = new Array();
+                    container.innerHTML = "目前尚無任何點名紀錄";
+                    return;
+                }
+                const lines = data.trim().split("\n");
+                currentRecordsData = new Array();
+                let html = `<table><tr><th>簽到時間</th><th>學號</th><th>姓名</th><th>狀態</th><th>相似度</th></tr>`;
+                
+                lines.reverse().forEach(line => {
+                    const parts = line.split(",");
+                    if (parts.length >= 5) {
+                        const timeStr = parts.at(0);
+                        const id = parts.at(1);
+                        const name = decodeURIComponent(parts.at(2));
+                        const status = decodeURIComponent(parts.at(3));
+                        const conf = parts.at(4);
+                        currentRecordsData.push(new Array(timeStr, id, name, status, conf));
+                        const badgeClass = status === "遲到" ? "badge-late" : "badge-ontime";
+                        html += `<tr><td>${timeStr}</td><td>${id}</td><td>${name}</td><td><span class="${badgeClass}">${status}</span></td><td>${conf}</td></tr>`;
+                    }
+                });
+                html += `</table>`;
+                container.innerHTML = html;
+            });
+    }
+
+    function exportCSV() {
+        if (currentRecordsData.length === 0) {
+            alert("目前沒有點名紀錄可以匯出喔！");
+            return;
+        }
+        let csvContent = "\uFEFF簽到時間,學號,姓名,簽到狀態,AI相似度\n";
+        currentRecordsData.forEach(row => {
+            csvContent += row.join(",") + "\n";
+        });
+        const blob = new Blob(new Array(csvContent), { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const today = new Date().toISOString().slice(0, 10);
+        link.setAttribute("href", url);
+        link.setAttribute("download", `AI點名報表_${today}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function clearRecords() {
+        if (!confirm("確定要清空所有點名紀錄嗎？")) return;
+        fetch(`${SERVER_URL}/clear_records`, { method: "POST" })
+            .then(() => {
+                fetchRecords();
+                alert("🗑️ 點名紀錄已清空！");
+            });
+    }
+
+    function fetchStudents() {
+        fetch(`${SERVER_URL}/students`)
+            .then(res => res.text())
+            .then(data => {
+                const container = document.getElementById('studentContainer');
+                if (data === "EMPTY" || !data.trim()) {
+                    container.innerHTML = "目前資料庫無註冊學生";
+                    return;
+                }
+                const lines = data.trim().split("\n");
+                let html = `<table><tr><th>學號</th><th>姓名</th><th>操作</th></tr>`;
+                lines.forEach(line => {
+                    const parts = line.split(",");
+                    if (parts.at(0) && parts.at(1)) {
+                        const id = parts.at(0);
+                        const name = decodeURIComponent(parts.at(1));
+                        html += `<tr><td>${id}</td><td>${name}</td><td><button class="btn-red" onclick="deleteStudent('${id}', '${name}')">刪除</button></td></tr>`;
+                    }
+                });
+                html += `</table>`;
+                container.innerHTML = html;
+            });
+    }
+
+    function deleteStudent(id, name) {
+        if (!confirm(`確定要刪除學生「${name} (${id})」的人臉資料嗎？`)) return;
+        fetch(`${SERVER_URL}/delete_student`, {
+            method: "POST",
+            headers: { 'Content-Type': 'text/plain' },
+            body: `id=${id}`
+        })
+        .then(() => {
+            fetchStudents();
+            alert(`已刪除 ${name} 的資料！`);
+        });
+    }
+
+    init();
+
 </script>
 </body>
 </html>
