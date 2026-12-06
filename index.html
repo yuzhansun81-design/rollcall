@@ -448,29 +448,38 @@ fetchRecords();
 alert("🗑️ 點名紀錄已清空！");
 });
 }
-function fetchStudents() {
-fetch(SERVER_URL + "/students")
-.then(res => res.text())
-.then(data => {
-const container = document.getElementById('studentContainer');
-if (data === "EMPTY" || !data.trim()) {
-container.innerHTML = "目前資料庫無註冊學生";
-return;
-}
-const lines = data.trim().split("\n");
-let html = "學號姓名操作";
-lines.forEach(line => {
-const parts = line.split(",");
-if (parts.at(0) && parts.at(1)) {
-const id = parts.at(0);
-const name = decodeURIComponent(parts.at(1));
-html += "" + id + "" + name + "<button class='btn-red' onclick="deleteStudent('" + id + "', '" + name + "')">刪除";
-}
-});
-html += "";
-container.innerHTML = html;
-});
-}
+    function fetchStudents() {
+        fetch(SERVER_URL + "/students")
+            .then(res => res.text())
+            .then(data => {
+                const container = document.getElementById('studentContainer');
+                if (data === "EMPTY" || !data.trim()) {
+                    container.innerHTML = "<p style='color:#94a3b8; text-align:center;'>目前資料庫無註冊學生</p>";
+                    return;
+                }
+                const lines = data.trim().split("\n");
+                const table = document.createElement("table");
+                table.innerHTML = "<tr><th>學號</th><th>姓名</th><th>操作</th></tr>";
+                lines.forEach(line => {
+                    const parts = line.split(",");
+                    if (parts.at(0) && parts.at(1)) {
+                        const id = parts.at(0);
+                        const name = decodeURIComponent(parts.at(1));
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = "<td>" + id + "</td><td>" + name + "</td><td></td>";
+                        const btn = document.createElement("button");
+                        btn.className = "btn-red";
+                        btn.innerText = "刪除";
+                        btn.onclick = () => deleteStudent(id, name);
+                        tr.lastChild.appendChild(btn);
+                        table.appendChild(tr);
+                    }
+                });
+                container.innerHTML = "";
+                container.appendChild(table);
+            });
+    }
+
 function deleteStudent(id, name) {
 if (!confirm("確定要刪除學生「" + name + " (" + id + ")」的人臉資料嗎？")) return;
 fetch(SERVER_URL + "/delete_student", {
