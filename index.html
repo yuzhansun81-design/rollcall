@@ -2,49 +2,108 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <title>AI 人臉識別全功能點名系統</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 人臉識別智慧點名系統 PRO</title>
     <script src="https://unpkg.com/@vladmandic/face-api/dist/face-api.js"></script>
     <style>
-        body { font-family: sans-serif; background-color: #f4f6f9; padding: 20px; display: flex; flex-direction: column; align-items: center; }
-        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 100%; max-width: 550px; margin-bottom: 20px; text-align: center; }
-        video { width: 100%; border-radius: 8px; transform: scaleX(-1); background: #222; }
-        input, button { padding: 10px; margin: 5px; font-size: 16px; border-radius: 5px; border: 1px solid #ccc; }
-        button { background-color: #007BFF; color: white; cursor: pointer; border: none; }
+        body { font-family: 'Segoe UI', Microsoft JhengHei, sans-serif; background-color: #eef2f7; padding: 20px; display: flex; flex-direction: column; align-items: center; color: #333; }
+        .card { background: white; padding: 22px; border-radius: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); width: 100%; max-width: 620px; margin-bottom: 20px; text-align: center; }
+        h2 { margin-top: 0; color: #1a2536; font-size: 20px; }
+        .video-wrapper { position: relative; width: 100%; max-width: 560px; margin: 0 auto; border-radius: 10px; overflow: hidden; background: #111; }
+        video { width: 100%; display: block; transform: scaleX(-1); }
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .controls-bar { display: flex; justify-content: center; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; background: #f8f9fa; padding: 10px; border-radius: 8px; }
+        input, button { padding: 9px 14px; margin: 4px; font-size: 15px; border-radius: 6px; border: 1px solid #ccc; }
+        button { background-color: #007BFF; color: white; cursor: pointer; border: none; font-weight: bold; transition: 0.2s; }
         button:hover { background-color: #0056b3; }
         .btn-green { background-color: #28a745; }
         .btn-green:hover { background-color: #218838; }
-        #status, #logView { font-weight: bold; margin-top: 10px; white-space: pre-wrap; text-align: left; background: #eee; padding: 10px; border-radius: 5px; }
+        .btn-orange { background-color: #fd7e14; }
+        .btn-orange:hover { background-color: #e36b09; }
+        .btn-red { background-color: #dc3545; padding: 5px 10px; font-size: 13px; }
+        .btn-red:hover { background-color: #b02a37; }
+        #status { font-weight: bold; margin-top: 12px; padding: 12px; border-radius: 8px; background: #f1f3f5; font-size: 16px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+        th, td { border-bottom: 1px solid #dee2e6; padding: 10px 8px; text-align: center; }
+        th { background-color: #f8f9fa; color: #495057; }
+        .badge-ontime { background: #d4edda; color: #155724; padding: 3px 8px; border-radius: 12px; font-weight: bold; }
+        .badge-late { background: #fff3cd; color: #856404; padding: 3px 8px; border-radius: 12px; font-weight: bold; }
     </style>
 </head>
 <body>
 
     <div class="card">
-        <h2>📷 1. 刷臉簽到區</h2>
-        <video id="webcam" autoplay playsinline></video>
+        <h2>📷 1. 智慧刷臉簽到區</h2>
+        <div class="controls-bar">
+            <label>⏰ 遲到判定時間：<input type="time" id="lateTime" value="09:00"></label>
+            <label><input type="checkbox" id="voiceToggle" checked> 🔊 開啟語音播報</label>
+        </div>
+        <div class="video-wrapper">
+            <video id="webcam" autoplay playsinline></video>
+            <canvas id="overlay"></canvas>
+        </div>
         <div id="status">🤖 正在加載 AI 模型...</div>
     </div>
 
     <div class="card">
         <h2>👤 2. 新增學生與人臉註冊</h2>
-        <input type="text" id="stuId" placeholder="請輸入學號 (如 101)">
-        <input type="text" id="stuName" placeholder="請輸入姓名 (如 張三)">
+        <input type="text" id="stuId" placeholder="請輸入學號 (如 41525221)">
+        <input type="text" id="stuName" placeholder="請輸入姓名 (如 孫煜展)">
         <br>
         <button class="btn-green" onclick="registerFace()">🎯 擷取當前人臉並註冊</button>
     </div>
 
     <div class="card">
-        <h2>📊 3. 點名紀錄查詢</h2>
-        <button onclick="fetchRecords()">🔍 刷新點名簿紀錄</button>
-        <div id="logView">點擊上方按鈕獲取 C 語言後端即時紀錄...</div>
+        <h2>📊 3. 點名簿紀錄與報表匯出</h2>
+        <button onclick="fetchRecords()">🔄 刷新紀錄</button>
+        <button class="btn-orange" onclick="exportCSV()">📥 匯出 Excel (CSV)</button>
+        <button class="btn-red" onclick="clearRecords()">🗑️ 清空紀錄</button>
+        <div id="recordContainer">
+            <p style="color:#666;">點擊「刷新紀錄」載入資料...</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>🗂️ 4. 已註冊學生名單管理</h2>
+        <button onclick="fetchStudents()">📋 查看已註冊學生</button>
+        <div id="studentContainer">
+            <p style="color:#666;">點擊上方按鈕管理學生資料庫...</p>
+        </div>
     </div>
 
 <script>
-    const video = document.getElementById('webcam');
-    const statusDiv = document.getElementById('status');
-    const logView = document.getElementById('logView');
-    let modelsLoaded = false;
-    
+    // ⚠️ 請務必將下方網址換成你 CMD 裡最新的 trycloudflare 網址 (結尾不要加斜線)
     const SERVER_URL = "https://cardiac-antibodies-readily-employer.trycloudflare.com";
+
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('overlay');
+    const statusDiv = document.getElementById('status');
+    let modelsLoaded = false;
+    let lastCheckTime = 0;
+    let currentRecordsData = [];
+
+    // 語音播報函式
+    function speak(text) {
+        if (!document.getElementById('voiceToggle').checked) return;
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.lang = 'zh-TW';
+            msg.rate = 1.05;
+            window.speechSynthesis.speak(msg);
+        }
+    }
+
+    // 判斷目前是否遲到
+    function getAttendanceStatus() {
+        const lateSetting = document.getElementById('lateTime').value; // 格式 "HH:MM"
+        if (!lateSetting) return "準時";
+        const now = new Date();
+        const [lateH, lateM] = lateSetting.split(':').map(Number);
+        const lateDate = new Date();
+        lateDate.setHours(lateH, lateM, 0, 0);
+        return now > lateDate ? "遲到" : "準時";
+    }
 
     async function init() {
         const MODEL_URL = 'https://unpkg.com/@vladmandic/face-api/model/';
@@ -56,89 +115,227 @@
         
         navigator.mediaDevices.getUserMedia({ video: {} })
             .then(stream => { 
-                video.srcObject = stream; 
-                setInterval(autoCheckIn, 3000); 
+                video.srcObject = stream;
+                video.addEventListener('play', () => {
+                    startTrackingLoop();
+                    fetchRecords();
+                    fetchStudents();
+                });
+            })
+            .catch(() => {
+                statusDiv.innerText = "❌ 無法存取攝影機，請確認瀏覽器權限！";
+                statusDiv.style.color = "red";
             });
     }
 
-    async function autoCheckIn() {
-        if (!modelsLoaded) return;
-        const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
-        
-        if (detection) {
-            statusDiv.innerText = "⚡ 辨識中...";
-            const features = detection.descriptor.join(","); 
-            
-            fetch(`${SERVER_URL}/checkin`, {
-                method: "POST",
-                headers: { 'Content-Type': 'text/plain' },
-                body: features
-            })
-            .then(res => res.text())
-            .then(data => {
-                if (data === "UNKNOWN") {
-                    statusDiv.innerText = "❌ 辨識失敗：資料庫查無此人，請先在下方註冊！";
-                    statusDiv.style.color = "red";
-                } else if (data.startsWith("SUCCESS")) {
-                    const [_, id, name] = data.split(",");
-                    statusDiv.innerText = `🎉 點名成功！歡迎 ${decodeURIComponent(name)} (${id})`;
-                    statusDiv.style.color = "green";
+    // 高幀率即時追蹤框 + 每 2.5 秒自動送出辨識
+    function startTrackingLoop() {
+        const ctx = canvas.getContext('2d');
+        setInterval(async () => {
+            if (!modelsLoaded || video.paused || video.ended) return;
+
+            const displaySize = { width: video.videoWidth, height: video.videoHeight };
+            if (displaySize.width === 0) return;
+            faceapi.matchDimensions(canvas, displaySize);
+
+            const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+                .withFaceLandmarks()
+                .withFaceDescriptor();
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (detection) {
+                // 因為 video 有左右鏡像翻轉 (scaleX(-1))，計算鏡像後的 X 座標繪製追蹤框
+                const box = detection.detection.box;
+                const mirroredX = displaySize.width - box.x - box.width;
+
+                ctx.strokeStyle = "#00ff88";
+                ctx.lineWidth = 3;
+                ctx.strokeRect(mirroredX, box.y, box.width, box.height);
+
+                ctx.fillStyle = "rgba(0, 255, 136, 0.85)";
+                ctx.fillRect(mirroredX, box.y - 26, 130, 26);
+                ctx.fillStyle = "#000";
+                ctx.font = "bold 14px sans-serif";
+                ctx.fillText("AI 人臉鎖定中", mirroredX + 8, box.y - 8);
+
+                // 每 2.5 秒向 C 語言後端發送一次辨識請求
+                const now = Date.now();
+                if (now - lastCheckTime > 2500) {
+                    lastCheckTime = now;
+                    performCheckIn(detection.descriptor);
                 }
-            })
-            .catch(err => {
-           statusDiv.innerText = "❌ 無法連線到後端！請檢查 Cloudflare 網址是否更新";
-           statusDiv.style.color = "red";
-       });
-        } else {
-            statusDiv.style.color = "#555";
-            statusDiv.innerText = "🔍 未偵測到人臉，請正對鏡頭...";
-        }
+            } else {
+                statusDiv.style.color = "#555";
+                statusDiv.innerText = "🔍 未偵測到人臉，請正對鏡頭...";
+            }
+        }, 250);
+    }
+
+    function performCheckIn(descriptor) {
+        const features = descriptor.join(",");
+        const statusTag = encodeURIComponent(getAttendanceStatus());
+        const postBody = `status=${statusTag}&features=${features}`;
+
+        fetch(`${SERVER_URL}/checkin`, {
+            method: "POST",
+            headers: { 'Content-Type': 'text/plain' },
+            body: postBody
+        })
+        .then(res => res.text())
+        .then(data => {
+            if (data === "UNKNOWN") {
+                statusDiv.innerText = "❌ 辨識失敗：資料庫查無此人，請先在下方註冊！";
+                statusDiv.style.color = "#dc3545";
+            } else if (data.startsWith("COOLDOWN")) {
+                const [_, id, rawName, waitSec, conf] = data.split(",");
+                const name = decodeURIComponent(rawName);
+                statusDiv.innerText = `⏳ ${name} (${id}) 已簽到過囉！(相似度 ${conf}% | 冷卻剩餘 ${waitSec} 秒)`;
+                statusDiv.style.color = "#0066cc";
+            } else if (data.startsWith("SUCCESS")) {
+                const [_, id, rawName, timeStr, rawStatus, conf] = data.split(",");
+                const name = decodeURIComponent(rawName);
+                const attStatus = decodeURIComponent(rawStatus);
+                const icon = attStatus === "遲到" ? "⚠️" : "🎉";
+                statusDiv.innerText = `${icon} 點名成功！歡迎 ${name} (${id})\n狀態：${attStatus} | 相似度：${conf}% | 時間：${timeStr}`;
+                statusDiv.style.color = attStatus === "遲到" ? "#d97706" : "#198754";
+                
+                speak(`${name}，${attStatus === "遲到" ? "遲到簽到成功" : "簽到成功"}`);
+                fetchRecords(); // 自動更新下方點名表格
+            }
+        })
+        .catch(() => {
+            statusDiv.innerText = "❌ 無法連線到後端！請檢查 Cloudflare 網址是否更新";
+            statusDiv.style.color = "red";
+        });
     }
 
     async function registerFace() {
-        const id = document.getElementById('stuId').value;
-        const name = document.getElementById('stuName').value;
-        if(!id || !name) { alert("請先填寫學號與姓名！"); return; }
+        const id = document.getElementById('stuId').value.trim();
+        const name = document.getElementById('stuName').value.trim();
+        if (!id || !name) { alert("請先填寫學號與姓名！"); return; }
 
-        statusDiv.innerText = "📸 正在掃描人臉特徵...";
-        const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
-        
-        if (detection) {
-            const featuresStr = detection.descriptor.join("|");
-            const postBody = `id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}&features=${featuresStr}`;
-
-            fetch(`${SERVER_URL}/register`, {
-                method: "POST",
-                headers: { 'Content-Type': 'text/plain' },
-                body: postBody
-            })
-            .then(res => res.text())
-            .then(data => {
-                if(data === "REGISTER_SUCCESS") {
-                    alert(`註冊成功: ${name} (${id}) 的人臉特徵已寫入 C 語言資料庫！`);
-                    document.getElementById('stuId').value = "";
-                    document.getElementById('stuName').value = "";
-                }
-            });
-        } else {
-            alert("註冊失敗：畫面上沒看到人臉，請對準鏡頭再試一次！");
-        }
-    }
-
-    function fetchRecords() {
-        fetch(`${SERVER_URL}/records`)
-            .then(res => res.text())
-            .then(data => {
-                const cleanText = decodeURIComponent(data)
-    .replace(/ID:/g, "學號:")
-    .replace(/Name:/g, "姓名:")
-    .replace(/Status: Checked-in/g, "狀態: 已簽到");
-logView.innerText = cleanText;
-            })
-            .catch(() => { logView.innerText = "連線失敗，請確認後端正在執行。"; });
-    }
-
-    init();
+        statusDiv.innerText = "📸 正在擷取特徵並寫入資料庫...";
+const detection = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+.withFaceLandmarks()
+.withFaceDescriptor();
+if (detection) {
+const featuresStr = detection.descriptor.join("|");
+const postBody = id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}&features=${featuresStr};
+fetch(${SERVER_URL}/register, {
+method: "POST",
+headers: { 'Content-Type': 'text/plain' },
+body: postBody
+})
+.then(res => res.text())
+.then(data => {
+if (data === "REGISTER_SUCCESS") {
+alert(✅ 註冊成功：${name} (${id}) 已寫入資料庫！);
+speak(${name}，註冊成功);
+document.getElementById('stuId').value = "";
+document.getElementById('stuName').value = "";
+fetchStudents();
+}
+});
+} else {
+alert("註冊失敗：畫面上沒看到人臉，請正對鏡頭再試一次！");
+}
+}
+// 讀取並渲染點名紀錄表格
+function fetchRecords() {
+fetch(${SERVER_URL}/records)
+.then(res => res.text())
+.then(data => {
+const container = document.getElementById('recordContainer');
+if (data === "EMPTY" || !data.trim()) {
+currentRecordsData = [];
+container.innerHTML = "目前尚無任何點名紀錄";
+return;
+}
+const lines = data.trim().split("\n");
+currentRecordsData = [];
+let html = <table><tr><th>簽到時間</th><th>學號</th><th>姓名</th><th>狀態</th><th>相似度</th></tr>;
+lines.reverse().forEach(line => {
+const parts = line.split(",");
+if (parts.length >= 5) {
+const [timeStr, id, rawName, rawStatus, conf] = parts;
+const name = decodeURIComponent(rawName);
+const status = decodeURIComponent(rawStatus);
+currentRecordsData.push([timeStr, id, name, status, conf]);
+const badgeClass = status === "遲到" ? "badge-late" : "badge-ontime";
+html += <tr><td>${timeStr}</td><td>${id}</td><td>${name}</td><td><span class="${badgeClass}">${status}</span></td><td>${conf}</td></tr>;
+}
+});
+html += </table>;
+container.innerHTML = html;
+});
+}
+// 匯出 Excel CSV (加入 BOM 解決中文亂碼)
+function exportCSV() {
+if (currentRecordsData.length === 0) {
+alert("目前沒有點名紀錄可以匯出喔！");
+return;
+}
+let csvContent = "\uFEFF簽到時間,學號,姓名,簽到狀態,AI相似度\n";
+currentRecordsData.forEach(row => {
+csvContent += row.join(",") + "\n";
+});
+const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+const url = URL.createObjectURL(blob);
+const link = document.createElement("a");
+const today = new Date().toISOString().slice(0, 10);
+link.setAttribute("href", url);
+link.setAttribute("download", AI點名報表_${today}.csv);
+document.body.appendChild(link);
+link.click();
+document.body.removeChild(link);
+}
+// 清空點名紀錄
+function clearRecords() {
+if (!confirm("確定要清空所有點名紀錄嗎？")) return;
+fetch(${SERVER_URL}/clear_records, { method: "POST" })
+.then(() => {
+fetchRecords();
+alert("🗑️ 點名紀錄已清空！");
+});
+}
+// 讀取並管理已註冊學生名單
+function fetchStudents() {
+fetch(${SERVER_URL}/students)
+.then(res => res.text())
+.then(data => {
+const container = document.getElementById('studentContainer');
+if (data === "EMPTY" || !data.trim()) {
+container.innerHTML = "目前資料庫無註冊學生";
+return;
+}
+const lines = data.trim().split("\n");
+let html = <table><tr><th>學號</th><th>姓名</th><th>操作</th></tr>;
+lines.forEach(line => {
+const [id, rawName] = line.split(",");
+if (id && rawName) {
+const name = decodeURIComponent(rawName);
+html += <tr><td>${id}</td><td>${name}</td><td><button class="btn-red" onclick="deleteStudent('${id}', '${name}')">刪除</button></td></tr>;
+}
+});
+html += </table>;
+container.innerHTML = html;
+});
+}
+// 刪除特定學生
+function deleteStudent(id, name) {
+if (!confirm(確定要刪除學生「${name} (${id})」的人臉資料嗎？)) return;
+fetch(${SERVER_URL}/delete_student, {
+method: "POST",
+headers: { 'Content-Type': 'text/plain' },
+body: id=${id}
+})
+.then(() => {
+fetchStudents();
+alert(已刪除 ${name} 的資料！);
+});
+}
+init();
 </script>
 </body>
 </html>
