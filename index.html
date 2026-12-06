@@ -391,36 +391,68 @@ fetchStudents();
 alert("註冊失敗：畫面上沒看到人臉，請正對鏡頭再試一次！");
 }
 }
-function fetchRecords() {
-fetch(SERVER_URL + "/records")
-.then(res => res.text())
-.then(data => {
-const container = document.getElementById('recordContainer');
-if (data === "EMPTY" || !data.trim()) {
-currentRecordsData = new Array();
-container.innerHTML = "目前尚無任何點名紀錄";
-return;
-}
-const lines = data.trim().split("\n");
-currentRecordsData = new Array();
-let html = "簽到時間學號姓名狀態相似度";
-lines.reverse().forEach(line => {
-const parts = line.split(",");
-if (parts.length >= 5) {
-const timeStr = parts.at(0);
-const id = parts.at(1);
-const name = decodeURIComponent(parts.at(2));
-const status = decodeURIComponent(parts.at(3));
-const conf = parts.at(4);
-currentRecordsData.push(new Array(timeStr, id, name, status, conf));
-const badgeClass = status === "遲到" ? "badge-late" : "badge-ontime";
-html += "" + timeStr + "" + id + "" + name + "" + status + "" + conf + "";
-}
-});
-html += "";
-container.innerHTML = html;
-});
-}
+    function fetchRecords() {
+        fetch(SERVER_URL + "/records")
+            .then(res => res.text())
+            .then(data => {
+                const container = document.getElementById('recordContainer');
+                if (data === "EMPTY" || !data.trim()) {
+                    currentRecordsData = [];
+                    container.innerHTML = "<p style='color:#94a3b8; text-align:center;'>目前尚無任何點名紀錄</p>";
+                    return;
+                }
+                const lines = data.trim().split("\n");
+                currentRecordsData = [];
+
+                const table = document.createElement("table");
+                table.style.width = "100%";
+                table.style.borderCollapse = "collapse";
+                table.style.textAlign = "left";
+
+                const thead = document.createElement("tr");
+                thead.style.borderBottom = "1px solid #334155";
+                thead.style.color = "#94a3b8";
+                ["簽到時間", "學號", "姓名", "狀態", "相似度"].forEach(text => {
+                    const th = document.createElement("th");
+                    th.style.padding = "10px 8px";
+                    th.innerText = text;
+                    thead.appendChild(th);
+                });
+                table.appendChild(thead);
+
+                lines.reverse().forEach(line => {
+                    const parts = line.split(",");
+                    if (parts.length >= 5) {
+                        const timeStr = parts.at(0);
+                        const id = parts.at(1);
+                        const name = decodeURIComponent(parts.at(2));
+                        const status = decodeURIComponent(parts.at(3));
+                        const conf = parts.at(4);
+
+                        currentRecordsData.push([timeStr, id, name, status, conf]);
+
+                        const tr = document.createElement("tr");
+                        tr.style.borderBottom = "1px solid #1e293b";
+
+                        [timeStr, id, name, status, conf].forEach((val, idx) => {
+                            const td = document.createElement("td");
+                            td.style.padding = "10px 8px";
+                            td.innerText = val;
+                            if (idx === 3) {
+                                td.style.fontWeight = "bold";
+                                td.style.color = val.includes("遲到") ? "#f87171" : "#34d399";
+                            }
+                            tr.appendChild(td);
+                        });
+                        table.appendChild(tr);
+                    }
+                });
+
+                container.innerHTML = "";
+                container.appendChild(table);
+            });
+    }
+
 function exportCSV() {
 if (currentRecordsData.length === 0) {
 alert("目前沒有點名紀錄可以匯出喔！");
